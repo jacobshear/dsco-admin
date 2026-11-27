@@ -147,6 +147,37 @@
             overflow-wrap: anywhere;
         }
 
+        /* Reported media loads only when asked for (it can be CSAM). */
+        .reveal-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            padding: 16px 20px;
+            border: 1px dashed var(--border-strong);
+            border-radius: var(--r);
+            background: none;
+            color: var(--text-2);
+            font: inherit;
+            font-size: 13px;
+            cursor: zoom-in;
+        }
+
+        .reveal-btn:hover { border-color: var(--accent); color: var(--text); }
+        .reveal-btn .icon { width: 22px; height: 22px; }
+
+        .hidden-line {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+            font-size: 13px;
+            color: var(--text-2);
+        }
+
+        .hidden-line a { color: var(--accent); }
+
         .pager {
             display: flex;
             align-items: center;
@@ -178,7 +209,7 @@
 
     <script src="assets/admin.js"></script>
     <script>
-        const { ui } = AdminShell;
+        const { ui, moderation } = AdminShell;
         const { esc } = ui;
 
         const grid = document.getElementById('content-grid');
@@ -208,16 +239,8 @@
             OTHER: 'Other',
         };
 
-        // The app's lowercase report categories, which reports carry instead of a reason code.
-        const LEGACY_REASON_LABELS = {
-            harassment: 'Harassment or bullying',
-            spam: 'Spam or scam',
-            inappropriate: 'Inappropriate content',
-            underage: 'Underage user',
-            impersonation: 'Impersonation',
-            copyright: 'Copyright',
-            other: 'Other',
-        };
+        // The app's lowercase report reasons, which reports carry instead of a reason code.
+        const LEGACY_REASON_LABELS = moderation.REPORT_REASON_LABELS;
 
         const REASON_OPTIONS = Object.entries(REASON_LABELS);
 
@@ -245,9 +268,28 @@
             return text.charAt(0).toUpperCase() + text.slice(1);
         }
 
+        function own(map, key) {
+            return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined;
+        }
+
         function reasonLabel(code) {
             if (!code) return 'Unknown';
-            return REASON_LABELS[code] || LEGACY_REASON_LABELS[code] || humanize(code);
+            return own(REASON_LABELS, code) || own(LEGACY_REASON_LABELS, code) || humanize(code);
+        }
+
+        // An urgent report (intimate image, child safety) hid this content
+        // at submit: removed_by system:report on a pin or story, a
+        // soft-deleted message. content/remove would answer 409 on it.
+        function hiddenReport(content) {
+            return (content.reports || []).find(r => r.content_hidden === true) || null;
+        }
+
+        function isChildSafety(content) {
+            return (content.reports || []).some(r => r.reason === 'child_safety');
+        }
+
+        function reportHref(reportId) {
+            return `reports.html?env=${encodeURIComponent(AdminShell.env)}#report-${encodeURIComponent(reportId)}`;
         }
 
         function typeMeta(type) {
@@ -534,15 +576,34 @@
             renderPager();
         }
 
+        function hiddenLine(content) {
+            const report = hiddenReport(content);
+            if (!report) return '';
+            const restorable = content.content_type === 'pin';
+            return `
+                <div class="hidden-line">
+                    <span class="badge info">Hidden by report, awaiting review</span>
+                    ${report.report_id ? `<a href="${esc(reportHref(report.report_id))}">Open report</a>` : ''}
+                    ${restorable ? '' : `<span class="faint">${content.content_type === 'story' ? 'Stories' : 'Messages'} can't be restored.</span>`}
+                </div>`;
+        }
+
         function renderReportedCard(content) {
             const count = content.reports.length;
+            const hidden = !!hiddenReport(content);
+            // Hidden content is already down: Remove would 409. A pin can come
+            // back with Restore; a story or message can't.
+            const takeDown = hidden
+                ? (content.content_type === 'pin' ? '<button type="button" class="btn sm" data-action="restore">Restore</button>' : '')
+                : '<button type="button" class="btn sm danger" data-action="remove">Remove</button>';
             return `
                 <article class="item content-card" data-key="${esc(contentKey(content))}">
                     <div class="item-head">
                         <div class="item-title">${typeBadge(content.content_type)}</div>
                         <span class="badge bad">${count} report${count === 1 ? '' : 's'}</span>
                     </div>
-                    <div class="content-preview" data-preview>${cardPreview(content)}</div>
+                    ${hiddenLine(content)}
+                    <div class="content-preview" data-preview>${cardPreview(content, { conceal: true })}</div>
                     <dl class="kv">
                         <dt>Content ID</dt><dd>${idLabel(content.content_id)}</dd>
                         <dt>Owner</dt><dd>${ownerLink(content.content_owner_id)}</dd>
@@ -552,7 +613,7 @@
                         <button type="button" class="btn sm" data-action="details">View details</button>
                         <button type="button" class="btn sm" data-action="dismiss">Dismiss</button>
                         <span class="spacer"></span>
-                        <button type="button" class="btn sm danger" data-action="remove">Remove</button>
+                        ${takeDown}
                     </div>
                 </article>`;
         }
@@ -579,9 +640,19 @@
                 </article>`;
         }
 
+        // Reported media isn't loaded until someone asks for it, so a CSAM
+        // report is never shown at a glance or cached by accident.
+        function revealButton(url) {
+            const kind = mediaKindOf(url);
+            const what = kind === 'video' ? 'video' : 'image';
+            return `<button type="button" class="reveal-btn" data-media-src="${esc(url)}" data-media-kind="${kind}" data-reveal
+                        aria-label="Show reported ${what}">${ui.icon(kind === 'video' ? 'play' : 'image')}<span>Show reported ${what}</span></button>`;
+        }
+
         // Card preview: media opens full size (ui.media); text is clipped.
-        function cardPreview(content) {
+        function cardPreview(content, { conceal = false } = {}) {
             const url = safeMediaUrl(content.content_preview_url);
+            if (url && conceal) return revealButton(url);
             if (url) {
                 const kind = mediaKindOf(url);
                 const label = kind === 'video' ? 'Open video' : 'Open image';
@@ -636,10 +707,7 @@
             const reports = content.reports || [];
             let preview = '';
             if (url) {
-                const face = mediaKindOf(url) === 'video'
-                    ? `<video src="${esc(url)}" controls preload="metadata" playsinline></video>`
-                    : `<img src="${esc(url)}" alt="Reported content">`;
-                preview = `<div class="preview-area" data-preview>${face}</div>`;
+                preview = `<div class="preview-area" data-preview>${revealButton(url)}</div>`;
             } else if (content.content_preview_url) {
                 preview = '<div class="preview-area"><span class="no-preview">Preview unavailable</span></div>';
             }
@@ -651,6 +719,7 @@
             }
 
             return `
+                ${hiddenLine(content)}
                 ${preview}
                 ${text}
                 <dl class="kv">
@@ -673,15 +742,37 @@
         }
 
         function showDetails(content) {
-            ui.dialog({
+            const hidden = !!hiddenReport(content);
+            const actions = [
+                { label: 'Dismiss reports', onClick: async (close, button) => { if (await dismissReports(content, button)) close(); } },
+            ];
+            if (!hidden) {
+                actions.push({ label: 'Remove content', kind: 'danger', onClick: async (close, button) => { if (await removeContent(content, button)) close(); } });
+            } else if (content.content_type === 'pin') {
+                actions.push({ label: 'Restore pin', onClick: async (close, button) => { if (await restorePin(content, button)) close(); } });
+            }
+            const dlg = ui.dialog({
                 title: `${typeMeta(content.content_type).label} details`,
                 wide: true,
                 body: detailsBody(content),
-                actions: [
-                    { label: 'Dismiss reports', onClick: async (close, button) => { if (await dismissReports(content, button)) close(); } },
-                    { label: 'Remove content', kind: 'danger', onClick: async (close, button) => { if (await removeContent(content, button)) close(); } },
-                ],
+                actions,
             });
+            dlg.body.addEventListener('click', (e) => {
+                const tile = e.target.closest('[data-media-src]');
+                if (tile) viewMedia(content, tile);
+            });
+        }
+
+        async function viewMedia(content, tile) {
+            if (content && isChildSafety(content)) {
+                const ok = await ui.confirm({
+                    title: 'View this content?',
+                    body: esc("It was reported as child sexual exploitation. Look only as far as you need to decide, and don't download, forward or screenshot it."),
+                    confirmLabel: 'View',
+                });
+                if (!ok) return;
+            }
+            ui.media(tile.dataset.mediaSrc, tile.dataset.mediaKind);
         }
 
         // ---- Actions ----
@@ -735,9 +826,16 @@
         // Resolves true when every report was dismissed.
         async function dismissReports(content, button) {
             const reports = content.reports || [];
+            const closes = `Closes ${reports.length} report${reports.length === 1 ? '' : 's'} with no action.`;
+            let after = ' The content stays visible.';
+            if (hiddenReport(content)) {
+                after = content.content_type === 'pin'
+                    ? ' The pin stays hidden until you restore it.'
+                    : ` The ${typeMeta(content.content_type).label.toLowerCase()} stays hidden: stories and messages can't be restored.`;
+            }
             const confirmed = await ui.confirm({
                 title: 'Dismiss all reports for this content?',
-                body: esc(`Closes ${reports.length} report${reports.length === 1 ? '' : 's'} with no action. The content stays visible.`),
+                body: esc(closes + after),
                 confirmLabel: 'Dismiss',
             });
             if (!confirmed) return false;
@@ -765,6 +863,37 @@
             return true;
         }
 
+        // Resolves true when the pin was restored. content/restore takes pins
+        // only, and doesn't switch is_live back on (a backend fix is pending):
+        // hide and remove both set it false.
+        async function restorePin(content, button) {
+            const values = await ui.confirm({
+                title: 'Restore this pin?',
+                body: esc("Clears the takedown so the pin is back for its owner and the people in it. Restore doesn't switch the pin's live flag back on yet, so it may stay off strangers' maps until a backend fix lands. Its reports stay open: dismiss them if they were wrong."),
+                confirmLabel: 'Restore',
+                fields: [
+                    { name: 'reason_text', label: 'Reason', type: 'textarea', required: true, placeholder: 'Report reviewed: not a violation' },
+                ],
+            });
+            if (!values) return false;
+            try {
+                await ui.busy(button, () => AdminShell.api('realtime', '/admin/content/restore', {
+                    content_type: 'pin',
+                    content_id: content.content_id,
+                    reason_text: values.reason_text,
+                }));
+            } catch (error) {
+                ui.notice(`Couldn't restore the pin: ${error.message}`, { tone: 'bad' });
+                return false;
+            }
+            // The reports still say content_hidden: drop that locally so the
+            // card offers Remove again rather than Restore.
+            content.reports.forEach(r => { r.content_hidden = false; });
+            ui.notice('Pin restored. Its reports are still open.', { tone: 'good' });
+            if (!isRecentTab()) renderContent();
+            return true;
+        }
+
         // ---- Wiring ----
 
         document.getElementById('tabs').addEventListener('click', (e) => {
@@ -775,7 +904,10 @@
         grid.addEventListener('click', (e) => {
             const tile = e.target.closest('[data-media-src]');
             if (tile) {
-                ui.media(tile.dataset.mediaSrc, tile.dataset.mediaKind);
+                const holder = tile.closest('[data-key]');
+                const owner = holder && getFilteredContent().find(c => contentKey(c) === holder.dataset.key);
+                if (tile.hasAttribute('data-reveal')) viewMedia(owner, tile);
+                else ui.media(tile.dataset.mediaSrc, tile.dataset.mediaKind);
                 return;
             }
             const button = e.target.closest('button[data-action]');
@@ -786,6 +918,7 @@
             if (button.dataset.action === 'details') showDetails(content);
             else if (button.dataset.action === 'dismiss') dismissReports(content, button);
             else if (button.dataset.action === 'remove') removeContent(content, button);
+            else if (button.dataset.action === 'restore') restorePin(content, button);
         });
 
         pager.addEventListener('click', (e) => {

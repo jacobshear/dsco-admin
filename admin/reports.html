@@ -158,6 +158,74 @@
             color: var(--text-2);
             font-size: 13px;
         }
+
+        /* Urgent reports: a legal or safety clock is running. */
+        .item.urgent { box-shadow: inset 3px 0 0 var(--bad); }
+        .item:target { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+        .item-when {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 2px;
+        }
+
+        .deadline {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--warn);
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .deadline.late { color: var(--bad); }
+
+        .callout {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 14px;
+            padding: 10px 12px;
+            border-radius: var(--r);
+            background: var(--bad-bg);
+            color: var(--bad);
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .callout .spacer { flex: 1; }
+
+        .guide {
+            margin-top: 14px;
+            padding: 12px 14px;
+            border: 1px solid var(--border-strong);
+            border-radius: var(--r);
+            background: var(--surface-2);
+            font-size: 13px;
+            color: var(--text-2);
+        }
+
+        .guide-title { font-weight: 600; color: var(--text); margin-bottom: 6px; }
+        .callout + .report-people,
+        .guide + .report-people { margin-top: 14px; }
+        .guide ol { padding-left: 18px; display: grid; gap: 4px; }
+        .guide a { color: var(--accent); }
+
+        /* Evidence never loads until a moderator asks for it, so nothing is
+           shown at a glance or cached by accident. */
+        .media-thumb .media-label {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            height: 100%;
+            color: var(--text-2);
+        }
+
+        .media-thumb .media-label .icon { width: 20px; height: 20px; }
+        .media-thumb .media-label .faint { font-size: 11px; }
     </style>
 </head>
 <body>
@@ -175,21 +243,12 @@
 
     <script src="assets/admin.js"></script>
     <script>
-        const { ui } = AdminShell;
+        const { ui, moderation } = AdminShell;
         const { esc } = ui;
+        const { REPORT_REASON_LABELS, REASON_CODE_LABELS, REPORT_REASON_CODES } = moderation;
 
         let allReports = [];
         let currentFilter = 'pending';
-
-        const REASON_LABELS = {
-            harassment: 'Harassment or bullying',
-            spam: 'Spam or scam',
-            inappropriate: 'Inappropriate content',
-            underage: 'Underage user',
-            impersonation: 'Impersonation',
-            copyright: 'Copyright',
-            other: 'Other',
-        };
 
         const CONTENT_TYPE_LABELS = {
             message: 'Message',
@@ -209,27 +268,71 @@
             banned: { label: 'Banned', tone: 'bad' },
         };
 
-        const REASON_CODES = [
-            ['HARASSMENT', 'Harassment'],
-            ['HATE_SPEECH', 'Hate speech'],
-            ['SEXUAL_CONTENT', 'Sexual content'],
-            ['MINOR_SAFETY', 'Minor safety'],
-            ['SPAM', 'Spam'],
-            ['IMPERSONATION', 'Impersonation'],
-            ['SELF_HARM', 'Self-harm'],
-            ['VIOLENCE', 'Violence'],
-            ['ILLEGAL_CONTENT', 'Illegal content'],
-            ['PRIVACY_VIOLATION', 'Privacy violation'],
-            ['OTHER', 'Other'],
+        // Actions that record a moderation action: their note becomes the
+        // reason text in the reported person's notice (reports/action).
+        const PENALTIES = new Set(['warned', 'suspended', 'banned']);
+
+        const REASON_CODES = Object.entries(REASON_CODE_LABELS);
+
+        // reports/submit hides the reported message, story or pin for these
+        // reasons (HIDE_REASONS). People and channels are never hidden.
+        const HIDE_REASONS = new Set(['intimate_image', 'child_safety']);
+        const HIDEABLE_TYPES = new Set(['message', 'story', 'pin']);
+
+        // A countdown turns red with less than this left.
+        const DEADLINE_WARN_MS = 6 * 3600 * 1000;
+
+        // moderation/expire-suspensions only lifts suspensions that carry an
+        // end time, so a suspension defaults to 7 days, never to open-ended.
+        const SUSPEND_LENGTHS = [
+            ['24', '1 day'],
+            ['72', '3 days'],
+            ['168', '7 days'],
+            ['720', '30 days'],
+            ['none', 'No end date'],
         ];
 
         // Confirm copy per action: titles are questions, buttons keep the verb.
         const CONFIRMS = {
             dismissed: { title: 'Dismiss this report?', body: 'No action is taken against the reported person.', confirmLabel: 'Dismiss' },
             reviewed: { title: 'Mark this report reviewed?', body: 'Closes the report without a penalty.', confirmLabel: 'Mark reviewed' },
-            warned: { title: 'Warn this person?', body: 'They get a warning notification.', confirmLabel: 'Warn', needsReason: true },
-            suspended: { title: 'Suspend this person?', body: 'They lose access until the suspension ends.', confirmLabel: 'Suspend', needsReason: true, destructive: true },
-            banned: { title: 'Ban this person?', body: 'They lose access permanently.', confirmLabel: 'Ban', needsReason: true, destructive: true },
+            warned: { title: 'Warn this person?', body: 'They get a warning notification, and it counts as a strike.', confirmLabel: 'Warn' },
+            suspended: { title: 'Suspend this person?', body: 'They lose access until the suspension ends.', confirmLabel: 'Suspend', timed: true, destructive: true },
+            banned: { title: 'Ban this person?', body: 'They lose access permanently.', confirmLabel: 'Ban', destructive: true },
+        };
+
+        const contentHref = `content.html?env=${encodeURIComponent(AdminShell.env)}`;
+
+        // What to do per urgent reason. Static copy, so trusted HTML.
+        const GUIDES = {
+            intimate_image: {
+                title: 'Intimate image: 48 hours from the report',
+                steps: [
+                    'Decide whether it shows an identifiable person nude or sexual, shared without their consent.',
+                    'If it does, leave it down: it was hidden when the report came in. If the hide failed, remove it now.',
+                    `Look for copies by the same uploader in their other chats, stories and pins, and remove those from <a href="${contentHref}">Content</a>.`,
+                    'Warn or ban the uploader. A warning counts as a strike.',
+                    "If it doesn't, dismiss. A hidden pin can be restored from Content; a hidden story or message can't.",
+                ],
+            },
+            child_safety: {
+                title: 'Child sexual exploitation: report it to NCMEC as soon as you can',
+                steps: [
+                    "Don't download, forward or screenshot it. Look only as far as you need to decide.",
+                    'Ban the account: Ban, reason Minor safety.',
+                    'File a CyberTipline report at <a href="https://report.cybertip.org" target="_blank" rel="noopener noreferrer">report.cybertip.org</a> with the account id, username and time, and upload the evidence through NCMEC\'s own upload, never by email.',
+                    "Keep the CyberTipline report number in your own records, not in the note to the user: they read that note.",
+                    "Never delete the evidence, and don't delete this account for at least a year.",
+                ],
+            },
+            self_harm: {
+                title: 'Suicide or self-harm: review within a day',
+                steps: [
+                    'Nothing was hidden automatically.',
+                    'If the person seems at immediate risk, contact local emergency services with what you know.',
+                    "Remove content that encourages or shows self-harm. Someone talking about their own struggle isn't breaking a rule.",
+                ],
+            },
         };
 
         const VIDEO_EXTS = new Set(['mp4', 'mov', 'm4v', 'webm', 'qt']);
@@ -242,6 +345,26 @@
         };
 
         const list = document.getElementById('reports');
+
+        // ---- Small helpers ----
+
+        // Own keys only: reasons come from the server, so a value like
+        // "constructor" must not resolve to something on Object.prototype.
+        function lookup(map, key) {
+            return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined;
+        }
+
+        function findReport(id) {
+            return allReports.find(r => r.report_id === id) || null;
+        }
+
+        function reasonLabel(reason) {
+            return lookup(REPORT_REASON_LABELS, reason) || reason || 'Report';
+        }
+
+        function nounOf(report) {
+            return (CONTENT_TYPE_LABELS[report.content_type] || 'content').toLowerCase();
+        }
 
         // ---- Loading ----
 
@@ -269,21 +392,49 @@
                     seen.add(r.report_id);
                     return true;
                 });
-                // Each list arrives newest first; the merge is re-sorted so All stays that way.
-                allReports.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
                 reportTotals = typeof pending.total === 'number' && typeof recent.total === 'number'
                     ? { pending: pending.total, all: recent.total }
                     : null;
                 updateCounts();
                 render();
+                focusLinkedReport();
             } catch (error) {
                 ui.error(list, { title: "Couldn't load reports", error, onRetry: loadReports });
             }
         }
 
+        // ---- Queue order ----
+
+        // Reports store naive UTC (datetime.utcnow().isoformat()).
+        function createdMs(report) {
+            const d = ui.utc(report.created_at);
+            return d ? d.getTime() : 0;
+        }
+
+        function dueMs(report) {
+            const d = ui.utc(report.respond_by);
+            return d ? d.getTime() : Number.MAX_SAFE_INTEGER;
+        }
+
+        function isUrgentPending(report) {
+            return report.status === 'pending' && report.priority === 'urgent';
+        }
+
+        // Pending urgent reports first, soonest deadline first; everything
+        // else newest first.
+        function queueOrder(a, b) {
+            const ua = isUrgentPending(a);
+            const ub = isUrgentPending(b);
+            if (ua !== ub) return ua ? -1 : 1;
+            if (ua) return dueMs(a) - dueMs(b);
+            return createdMs(b) - createdMs(a);
+        }
+
         function filtered() {
-            if (currentFilter === 'all') return allReports;
-            return allReports.filter(r => (currentFilter === 'pending' ? r.status === 'pending' : r.status !== 'pending'));
+            const items = currentFilter === 'all'
+                ? allReports.slice()
+                : allReports.filter(r => (currentFilter === 'pending' ? r.status === 'pending' : r.status !== 'pending'));
+            return items.sort(queueOrder);
         }
 
         function updateCounts() {
@@ -295,6 +446,41 @@
             });
             AdminShell.setCount('reports', pending);
         }
+
+        // ---- Deadlines ----
+
+        function formatSpan(ms) {
+            const minutes = Math.max(1, Math.round(ms / 60000));
+            if (minutes < 60) return `${minutes}m`;
+            const hours = Math.floor(minutes / 60);
+            if (hours < 48) return `${hours}h ${minutes % 60}m`;
+            return `${Math.floor(hours / 24)}d ${hours % 24}h`;
+        }
+
+        function deadlineText(dueAt) {
+            const left = dueAt - Date.now();
+            return left <= 0 ? `Overdue by ${formatSpan(-left)}` : `Respond in ${formatSpan(left)}`;
+        }
+
+        function deadlineHtml(report) {
+            const due = ui.utc(report.respond_by);
+            if (!due) return '';
+            const dueAt = due.getTime();
+            const late = dueAt - Date.now() < DEADLINE_WARN_MS;
+            return `<span class="deadline${late ? ' late' : ''}" data-respond-by="${dueAt}"
+                        title="Respond by ${esc(ui.time(due, { seconds: true }))}">${esc(deadlineText(dueAt))}</span>`;
+        }
+
+        // Countdowns move on their own between refreshes.
+        function tickDeadlines() {
+            list.querySelectorAll('[data-respond-by]').forEach(el => {
+                const dueAt = Number(el.dataset.respondBy);
+                el.textContent = deadlineText(dueAt);
+                el.classList.toggle('late', dueAt - Date.now() < DEADLINE_WARN_MS);
+            });
+        }
+
+        setInterval(tickDeadlines, 30 * 1000);
 
         // ---- Rendering ----
 
@@ -314,20 +500,37 @@
             list.innerHTML = items.map(renderReport).join('');
         }
 
+        function hiddenBadge(report) {
+            if (report.content_hidden !== true) return '';
+            return report.status === 'pending'
+                ? '<span class="badge info">Hidden pending review</span>'
+                : '<span class="badge">Hidden when reported</span>';
+        }
+
         function renderReport(report) {
             const pending = report.status === 'pending';
+            const urgent = isUrgentPending(report);
             const typeLabel = CONTENT_TYPE_LABELS[report.content_type] || '';
             return `
-                <article class="item${pending ? '' : ' done'}" data-report-id="${esc(report.report_id)}" data-reported-id="${esc(report.reported_id)}">
+                <article class="item${pending ? '' : ' done'}${urgent ? ' urgent' : ''}" id="report-${esc(report.report_id)}"
+                         data-report-id="${esc(report.report_id)}" data-reported-id="${esc(report.reported_id)}">
                     <div class="item-head">
                         <div>
                             <div class="item-title">
-                                ${esc(REASON_LABELS[report.reason] || report.reason || 'Report')}
+                                ${esc(reasonLabel(report.reason))}
                                 ${typeLabel ? `<span class="badge">${esc(typeLabel)}</span>` : ''}
+                                ${report.priority === 'urgent' ? '<span class="badge bad">Urgent</span>' : ''}
+                                ${hiddenBadge(report)}
                             </div>
                         </div>
-                        <span class="item-time">${ui.timeTag(report.created_at)}</span>
+                        <div class="item-when">
+                            <span class="item-time">${ui.timeTag(ui.utc(report.created_at))}</span>
+                            ${urgent ? deadlineHtml(report) : ''}
+                        </div>
                     </div>
+
+                    ${pending ? hideFailedHtml(report) : ''}
+                    ${urgent ? guideHtml(report) : ''}
 
                     <div class="report-people">
                         ${personBlock('Reporter', report.reporter_id, report.reporter_username, 'reporter')}
@@ -355,6 +558,42 @@
                 </article>`;
         }
 
+        // Content removed from this page since the last load. The report row
+        // keeps content_hidden false, so a reload would show the alert again
+        // (and Remove then answers 409, which is handled as done).
+        const removedHere = new Set();
+
+        function hideFailed(report) {
+            return report.content_hidden === false
+                && HIDE_REASONS.has(report.reason)
+                && HIDEABLE_TYPES.has(report.content_type)
+                && !removedHere.has(report.report_id);
+        }
+
+        function hideFailedHtml(report) {
+            if (!hideFailed(report)) return '';
+            const noun = nounOf(report);
+            return `
+                <div class="callout" role="alert">
+                    ${ui.icon('alert')}
+                    <span>Hide failed: this ${esc(noun)} is still visible. Remove it now.</span>
+                    <span class="spacer"></span>
+                    ${report.content_id
+                        ? `<button type="button" class="btn sm danger" data-action="remove-content">Remove ${esc(noun)}</button>`
+                        : `<span>Find it from the reported person's profile.</span>`}
+                </div>`;
+        }
+
+        function guideHtml(report) {
+            const guide = lookup(GUIDES, report.reason);
+            if (!guide) return '';
+            return `
+                <div class="guide">
+                    <div class="guide-title">${esc(guide.title)}</div>
+                    <ol>${guide.steps.map(step => `<li>${step}</li>`).join('')}</ol>
+                </div>`;
+        }
+
         function personBlock(label, id, username, roleClass) {
             const href = id ? `users.html?id=${encodeURIComponent(id)}&env=${encodeURIComponent(AdminShell.env)}` : '';
             const name = `@${username || 'Unknown'}`;
@@ -368,24 +607,30 @@
 
         function renderOutcome(report) {
             const action = ACTIONS[report.action_taken] || { label: report.action_taken || 'Actioned', tone: '' };
+            const noteLabel = PENALTIES.has(report.action_taken) ? 'Note to the user' : 'Internal note';
             return `
                 <div style="flex:1">
                     <div class="outcome">
                         <span class="badge ${action.tone}">${esc(action.label)}</span>
                         ${report.actioned_by ? `<span>by <span class="mono" title="${esc(report.actioned_by)}">${esc(String(report.actioned_by).slice(0, 8))}</span></span>` : ''}
-                        ${report.updated_at ? `<span>${ui.timeTag(report.updated_at)}</span>` : ''}
+                        ${report.updated_at ? `<span>${ui.timeTag(ui.utc(report.updated_at))}</span>` : ''}
                     </div>
-                    ${report.admin_notes ? `<div class="quote" style="margin-top:8px">${esc(report.admin_notes)}</div>` : ''}
+                    ${report.admin_notes ? `
+                        <div style="margin-top:8px">
+                            <div class="label-sm">${noteLabel}</div>
+                            <div class="quote">${esc(report.admin_notes)}</div>
+                        </div>` : ''}
                 </div>`;
         }
 
-        // ---- Evidence (content_text, snapshot, copied media) ----
+        // ---- Evidence (content_text, snapshot, the reported item, copied media) ----
 
         function renderEvidence(report) {
             const sections = [
                 contentSection(report),
                 snapshotStatusSection(report),
                 snapshotSection(report),
+                previewSection(report),
                 evidenceGallery(report),
             ].filter(Boolean);
             return sections.length ? `<div class="evidence">${sections.join('')}</div>` : '';
@@ -485,12 +730,26 @@
             const thumb = safeMediaUrl(entry.thumbnailUrl);
             if (media) {
                 const kind = entry.type === 'video' ? 'video' : mediaKindOf(media);
-                return `<div class="media-strip">${mediaThumb(media, kind, thumb)}</div>`;
+                return `<div class="media-strip">${mediaThumb(media, kind)}</div>`;
             }
             if (thumb) return `<div class="media-strip">${mediaThumb(thumb, 'image')}</div>`;
             if (!entry.mediaUnavailable) return '';
             const what = entry.type === 'video' ? 'Video' : entry.type === 'image' ? 'Image' : 'Media';
             return `<div class="snap-note">${what} not captured</div>`;
+        }
+
+        // Stories and pins: the reported item itself. reports/list signs it
+        // when it points into this report's evidence copy (urgent stories).
+        function previewSection(report) {
+            if (report.content_type !== 'story' && report.content_type !== 'pin') return '';
+            const url = safeMediaUrl(report.content_preview_url);
+            if (!url) return '';
+            const path = (u) => String(u).split('?')[0];
+            const copied = (Array.isArray(report.evidence_urls) ? report.evidence_urls : [])
+                .some(u => typeof u === 'string' && path(u) === path(url));
+            if (copied) return '';
+            const label = report.content_type === 'story' ? 'Reported story' : 'Reported pin';
+            return evidenceSection(label, `<div class="media-strip">${mediaThumb(url, mediaKindOf(url))}</div>`);
         }
 
         function evidenceGallery(report) {
@@ -502,17 +761,16 @@
             return evidenceSection(`Evidence files (${urls.length})`, `<div class="media-strip">${tiles}</div>`);
         }
 
-        // A tile that opens [src] full size. [preview] is what the tile shows
-        // instead (a video's poster frame, an image thumbnail).
-        function mediaThumb(src, kind, preview) {
-            const label = kind === 'video' ? 'Open video' : kind === 'audio' ? 'Play audio' : 'Open image';
-            let face = '';
-            if (preview) face = `<img src="${esc(preview)}" alt="" loading="lazy">`;
-            else if (kind === 'video') face = `<video src="${esc(src)}" preload="metadata" muted playsinline></video>`;
-            else if (kind === 'image') face = `<img src="${esc(src)}" alt="" loading="lazy">`;
-            const badge = kind === 'video' || kind === 'audio' ? `<span class="media-badge">${ui.icon('play')}</span>` : '';
+        // A tile that loads nothing until it's clicked, then opens [src] in
+        // the viewer. Reported media can be CSAM: it's never shown at a
+        // glance and never cached unless someone chose to look.
+        function mediaThumb(src, kind) {
+            const what = kind === 'video' ? 'Video' : kind === 'audio' ? 'Audio' : 'Image';
+            const label = `Show ${what.toLowerCase()}`;
             return `<button type="button" class="media-thumb" data-media-src="${esc(src)}" data-media-kind="${kind}"
-                        title="${label}" aria-label="${label}">${face}${badge}</button>`;
+                        title="${label}" aria-label="${label}">
+                        <span class="media-label">${ui.icon(kind === 'image' ? 'image' : 'play')}<span>${what}</span><span class="faint">Click to view</span></span>
+                    </button>`;
         }
 
         // Only the backend's signed https URLs are ever loaded into the page.
@@ -530,33 +788,101 @@
             return 'image';
         }
 
+        async function viewMedia(tile) {
+            const card = tile.closest('[data-report-id]');
+            const report = card && findReport(card.dataset.reportId);
+            if (report && report.reason === 'child_safety') {
+                const ok = await ui.confirm({
+                    title: 'View this evidence?',
+                    body: esc("It was reported as child sexual exploitation. Look only as far as you need to decide, and don't download, forward or screenshot it."),
+                    confirmLabel: 'View',
+                });
+                if (!ok) return;
+            }
+            // Signed URLs expire after an hour; Refresh re-signs them.
+            ui.media(tile.dataset.mediaSrc, tile.dataset.mediaKind);
+        }
+
         // ---- Actions ----
+
+        // The third warning in 90 days suspends automatically (strikes.py),
+        // so the confirm says so before the warning goes out.
+        async function strikeNote(userId) {
+            if (!userId) return '';
+            const { STRIKE_LIMIT, STRIKE_WINDOW_DAYS, AUTO_SUSPEND_HOURS } = moderation;
+            const days = AUTO_SUSPEND_HOURS / 24;
+            try {
+                const data = await AdminShell.api('realtime', '/admin/users/history', { user_id: userId, limit: 100 });
+                const strikes = moderation.countActiveStrikes(data.history || []);
+                if (strikes >= STRIKE_LIMIT - 1) {
+                    return ` <strong>This is their third strike in ${STRIKE_WINDOW_DAYS} days: it suspends them for ${days} days automatically.</strong>`;
+                }
+                return esc(` They have ${strikes} of ${STRIKE_LIMIT} strikes in the last ${STRIKE_WINDOW_DAYS} days.`);
+            } catch (_) {
+                return esc(` Couldn't check their strikes. A third warning in ${STRIKE_WINDOW_DAYS} days suspends them for ${days} days.`);
+            }
+        }
+
+        // Closing a report doesn't bring hidden content back.
+        function hiddenNote(report) {
+            if (report.content_hidden !== true) return '';
+            const noun = nounOf(report);
+            return report.content_type === 'pin'
+                ? ` The pin stays hidden: restore it from Content if the report was wrong.`
+                : ` The ${noun} stays hidden: stories and messages can't be restored.`;
+        }
 
         async function takeAction(card, action, button) {
             const spec = CONFIRMS[action];
-            if (!spec) return;
-            const fields = spec.needsReason ? [
-                { name: 'reason_code', label: 'Reason', type: 'select', options: REASON_CODES, required: true, placeholder: 'Choose a reason…' },
-                { name: 'notes', label: 'Notes', type: 'textarea', placeholder: 'Context for the audit log (optional)' },
-            ] : [
-                { name: 'notes', label: 'Notes', type: 'textarea', placeholder: 'Optional' },
-            ];
+            const report = findReport(card.dataset.reportId);
+            if (!spec || !report) return;
+            const penalty = PENALTIES.has(action);
+
+            const fields = [];
+            if (penalty) {
+                fields.push({
+                    name: 'reason_code', label: 'Reason', type: 'select', options: REASON_CODES, required: true,
+                    placeholder: 'Choose a reason…', value: lookup(REPORT_REASON_CODES, report.reason) || '',
+                });
+            }
+            if (spec.timed) {
+                fields.push({
+                    name: 'hours', label: 'Length', type: 'select', options: SUSPEND_LENGTHS, required: true, value: '168',
+                    hint: 'Only a suspension with an end date lifts on its own.',
+                });
+            }
+            fields.push(penalty ? {
+                name: 'notes', label: 'Note to the user', type: 'textarea',
+                placeholder: 'Optional. Left empty, they get a standard line.',
+                hint: "They read this as the reason. Never include the reporter's name or words.",
+            } : {
+                name: 'notes', label: 'Internal note', type: 'textarea', placeholder: 'Optional',
+                hint: 'Kept on the report. Not sent to anyone.',
+            });
+
+            let body = esc(spec.body);
+            if (action === 'warned') body += await ui.busy(button, () => strikeNote(report.reported_id));
+            if (!penalty) body += esc(hiddenNote(report));
+
             const values = await ui.confirm({
                 title: spec.title,
-                body: esc(spec.body),
+                body,
                 confirmLabel: spec.confirmLabel,
                 destructive: !!spec.destructive,
                 fields,
             });
             if (!values) return;
+
+            const payload = {
+                report_id: report.report_id,
+                action,
+                reason_code: values.reason_code || null,
+                admin_notes: values.notes || '',
+            };
+            if (spec.timed && values.hours && values.hours !== 'none') payload.duration_hours = Number(values.hours);
+
             try {
-                await ui.busy(button, () => AdminShell.api('social', '/reports/action', {
-                    report_id: card.dataset.reportId,
-                    action,
-                    target_user_id: card.dataset.reportedId,
-                    reason_code: values.reason_code || null,
-                    admin_notes: values.notes || '',
-                }));
+                await ui.busy(button, () => AdminShell.api('social', '/reports/action', payload));
                 // The report leaves Pending, which is the confirmation.
                 await loadReports({ quiet: true });
             } catch (error) {
@@ -564,34 +890,96 @@
             }
         }
 
+        // The urgent hide didn't happen at submit: take the content down
+        // through content/remove. The report stays open for the account.
+        async function removeReportedContent(report, button) {
+            const noun = nounOf(report);
+            const values = await ui.confirm({
+                title: `Remove this ${noun}?`,
+                body: esc(`Takes the ${noun} down for everyone and notifies its owner. The report stays open so you can act on the account.`),
+                confirmLabel: 'Remove',
+                destructive: true,
+                fields: [
+                    {
+                        name: 'reason_code', label: 'Reason', type: 'select', options: REASON_CODES, required: true,
+                        placeholder: 'Choose a reason…', value: lookup(REPORT_REASON_CODES, report.reason) || '',
+                    },
+                    {
+                        name: 'reason_text', label: 'Note to the owner', type: 'textarea', required: true,
+                        value: 'Removed after a report.',
+                        hint: "They read this as the reason. Never include the reporter's name or words.",
+                    },
+                ],
+            });
+            if (!values) return;
+            try {
+                await ui.busy(button, () => AdminShell.api('realtime', '/admin/content/remove', {
+                    content_type: report.content_type,
+                    content_id: report.content_id,
+                    reason_code: values.reason_code,
+                    reason_text: values.reason_text,
+                    source_report_id: report.report_id,
+                }));
+            } catch (error) {
+                if (error.status !== 409) {
+                    ui.notice(`Couldn't remove the ${noun}: ${error.message}`, { tone: 'bad' });
+                    return;
+                }
+                ui.notice(`The ${noun} was already removed.`);
+            }
+            removedHere.add(report.report_id);
+            render();
+        }
+
+        // ---- Deep links: reports.html#report-<id> (from Content) ----
+
+        let linkHandled = false;
+
+        function focusLinkedReport() {
+            if (linkHandled) return;
+            linkHandled = true;
+            const match = /^#report-(.+)$/.exec(window.location.hash);
+            if (!match) return;
+            const id = decodeURIComponent(match[1]);
+            const report = findReport(id);
+            if (!report) {
+                ui.notice("That report isn't in the loaded lists.");
+                return;
+            }
+            if (!filtered().includes(report)) setFilter('all');
+            const el = document.getElementById(`report-${id}`);
+            if (el) el.scrollIntoView({ block: 'start' });
+        }
+
         // ---- Wiring ----
+
+        function setFilter(filter) {
+            currentFilter = filter;
+            document.querySelectorAll('#filters button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.filter === filter)));
+            render();
+        }
 
         document.getElementById('filters').addEventListener('click', (e) => {
             const btn = e.target.closest('button[data-filter]');
-            if (!btn) return;
-            currentFilter = btn.dataset.filter;
-            document.querySelectorAll('#filters button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-            render();
+            if (btn) setFilter(btn.dataset.filter);
         });
 
         list.addEventListener('click', (e) => {
             const tile = e.target.closest('[data-media-src]');
             if (tile) {
-                ui.media(tile.dataset.mediaSrc, tile.dataset.mediaKind);
+                viewMedia(tile);
                 return;
             }
             const button = e.target.closest('button[data-action]');
             const card = button && button.closest('[data-report-id]');
-            if (card) takeAction(card, button.dataset.action, button);
+            if (!card) return;
+            if (button.dataset.action === 'remove-content') {
+                const report = findReport(card.dataset.reportId);
+                if (report) removeReportedContent(report, button);
+                return;
+            }
+            takeAction(card, button.dataset.action, button);
         });
-
-        // Signed URLs expire after an hour (Refresh re-signs); label the tile
-        // instead of showing a broken image. Media errors don't bubble.
-        list.addEventListener('error', (e) => {
-            if (!['IMG', 'VIDEO'].includes(e.target.tagName)) return;
-            const tile = e.target.closest('.media-thumb');
-            if (tile) tile.textContent = 'Unavailable';
-        }, true);
 
         AdminShell.init({ active: 'reports.html', title: 'Reports', onReady: loadReports });
 
