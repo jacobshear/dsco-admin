@@ -31,10 +31,10 @@
 
         <h2>What we collect</h2>
         <ul>
-            <li><strong>Account information</strong> — email address or phone number, username, display name, avatar, and profile details you choose to add (bio, linked Instagram or Spotify).</li>
+            <li><strong>Account information</strong> — email address, username, display name, avatar, and profile details you choose to add (bio, linked Instagram or Spotify).</li>
             <li><strong>Location</strong> — your device location while you use the app, and optionally in the background if you allow it. Location powers the map, nearby discovery, and location-based notifications. Location is precise, meaning it identifies where you are to within a few metres. See <a href="#location">Your location</a> for who sees it and how long we keep it.</li>
             <li><strong>Contacts</strong> — only if you opt in to contact matching, and only as one-way hashes of phone numbers computed on your device. See <a href="#contacts">Contacts</a> for exactly what happens to them.</li>
-            <li><strong>Content</strong> — photos, videos, stories, messages, pins, boundaries and notes you create, and the reports you file.</li>
+            <li><strong>Content</strong> — photos, videos, stories, messages, pins, boundaries and notes you create, contact cards you share in a chat, and the reports you file.</li>
             <li><strong>People you interact with</strong> — your friends, the people you block, the groups and boundaries you're in, the person whose invite you joined with, and a record of the people you've come in touch with on DSCO, which we use for friend suggestions and your connection count.</li>
             <li><strong>Photo verification</strong> — only if you choose to verify. See <a href="#photo-verification">Photo verification and biometric information</a>.</li>
             <li><strong>Device and diagnostics</strong> — push notification tokens, device identifiers, crash reports (which carry your user ID) and app diagnostic logs, so we can fix problems.</li>
@@ -53,7 +53,7 @@
         <h2 id="location">Your location</h2>
 
         <h3>Who sees your location</h3>
-        <p>When DSCO can use your location, it puts your live position on the map. With your visibility set to Everyone, which is the default, people within about 1 mile (1.6 km) of you can see exactly where you are, and your friends can see you at any distance. People who share a boundary with you count as friends. Friends only and Nobody narrow this, a boundary can set its own rule while you're inside it, and a separate setting chooses who sees your last position while you're offline. If you turn off DSCO's location access in iOS Settings, you're removed from the map.</p>
+        <p>When DSCO can use your location, it puts your live position on the map. With your visibility set to Everyone, which is the default, people within about 1 mile (1.6 km) of you can see exactly where you are, and your friends can see you at any distance. People who share a boundary with you count as friends. Friends and Hidden narrow this, a boundary can set its own rule while you're inside it, and a separate setting chooses who sees your last position while you're offline. If you turn off DSCO's location access in iOS Settings, you're removed from the map the next time DSCO runs, and others stop seeing you 24 hours after your last activity in any case.</p>
         <p>Blocking someone makes you invisible to each other throughout the app, in both directions, until you unblock them.</p>
         <p>Your location is shared with other DSCO users according to those settings, and with the service providers listed below to run the app. It is not shared with advertisers, data brokers, or anyone else for their own purposes.</p>
 
@@ -61,7 +61,7 @@
         <p>If you allow background location (Always, in iOS Settings), DSCO keeps updating your position for up to 24 hours after you last opened the app. A friend who opens your card can ask your phone for a fresh, precise position for up to 5 minutes, and our servers may occasionally ask your phone for one update when your position is out of date. You can turn background updates off in DSCO's Settings, or set location access to While Using in iOS Settings.</p>
 
         <h3>How long we keep it</h3>
-        <p>Others stop seeing your last position 24 hours after your last update. We keep your most recent position on our servers until you turn off location access, sign out, or delete your account, so the map works when you come back. We keep only that latest position, not a history of where you've been. When you look at the map, we also keep the position you're looking from for about 5 minutes, to work out who is near you.</p>
+        <p>Others stop seeing your last position 24 hours after your last activity in the app. We keep your most recent position on our servers until you turn off location access, sign out, delete your account, or go 30 days without opening DSCO, so the map works when you come back. We keep only that latest position, not a history of where you've been. When you look at the map, we also keep the position you're looking from for about 5 minutes, to work out who is near you.</p>
 
         <h2 id="contacts">Contacts</h2>
         <p>Contact matching is optional. If you decline the contacts permission, nothing from your address book leaves your phone.</p>
@@ -73,9 +73,9 @@
         <p>We check some content automatically to keep DSCO safe:</p>
         <ul>
             <li><strong>Names and other text strangers see</strong> — display names, usernames, bios, pin names and descriptions, boundary names, map notes and public channel names are refused if they contain a slur.</li>
-            <li><strong>Photos</strong> — profile photos and photos posted on the map are checked by Amazon Rekognition for nudity, graphic violence, self-harm and hate symbols before others see them.</li>
+            <li><strong>Photos</strong> — profile photos, story photos, and photos from your library posted on the map are checked by Amazon Rekognition for nudity, graphic violence, self-harm and hate symbols before others see them. Photos and videos taken with DSCO's camera and posted on the map, which disappear after 60 seconds, and voice notes are not checked automatically. They rely on reports.</li>
             <li><strong>Public and nearby chats</strong> — messages in public channels and in chats with people nearby are checked after they are sent. Slurs, flagged images and posts from suspended accounts are removed.</li>
-            <li><strong>Private chats and stories</strong> — chats with friends and in groups, and stories, are not checked automatically. They rely on reports.</li>
+            <li><strong>Private chats</strong> — chats with friends and in groups are not checked automatically. They rely on reports.</li>
         </ul>
         <p>These checks act on content. Warnings, suspensions and bans are decided by a person, except the automatic 7-day suspension that follows a third warning, described in our <a href="terms.html#strikes">Terms</a>.</p>
 
@@ -200,8 +200,8 @@
 
         <h2>How long we keep it</h2>
         <ul>
-            <li><strong>Location</strong> — only your most recent position, until you turn off location access, sign out, or delete your account. Others stop seeing it 24 hours after your last update. See <a href="#location">Your location</a>.</li>
-            <li><strong>Stories</strong> — expire 24 hours after posting.</li>
+            <li><strong>Location</strong> — only your most recent position, until you turn off location access, sign out, delete your account, or go 30 days without opening DSCO. Others stop seeing it 24 hours after your last activity. See <a href="#location">Your location</a>.</li>
+            <li><strong>Stories</strong> — hidden from everyone 24 hours after posting, and deleted when you delete your account.</li>
             <li><strong>Map notes</strong> — expire 24 hours after posting.</li>
             <li><strong>Public channel messages</strong> — disappear 24 hours after they're sent.</li>
             <li><strong>Contact hashes</strong> — up to 90 days from your last upload, or until you turn contact matching off.</li>
@@ -238,8 +238,8 @@
 
         <h2>Your rights and controls</h2>
         <ul>
-            <li>Set your visibility to Everyone, Friends only, or Nobody, and choose who sees your last position while you're offline.</li>
-            <li>Turn background updates on or off in Settings, or switch between While Using and Always in iOS Settings. Location access is required for DSCO to work — if you revoke it, the app won't function until you grant it again. To use DSCO without appearing on anyone's map, set your visibility to Nobody, and check the rule on any boundary you've set up, since a boundary's rule applies while you're inside it.</li>
+            <li>Set your visibility to Everyone, Friends or Hidden, and choose who sees your last position while you're offline (Everyone, Friends or Nobody).</li>
+            <li>Turn background updates on or off in Settings, or switch between While Using and Always in iOS Settings. Without location access the map and Nearby stay locked and nobody can see you there; chats, friends and groups still work. To use DSCO without appearing on anyone's map, set your visibility to Hidden, and check the rule on any boundary you've set up, since a boundary's rule applies while you're inside it.</li>
             <li>Turn contact matching off, which deletes the hashes we hold from your address book and the hash of your own number, so nobody can match you from theirs.</li>
             <li>Block anyone, in both directions, at any time.</li>
             <li>Remove your photo verification at any time (see <a href="#photo-verification">Photo verification</a>).</li>
