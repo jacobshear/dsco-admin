@@ -78,29 +78,18 @@
 
     <script src="assets/admin.js"></script>
     <script>
-        const { ui } = AdminShell;
+        const { ui, moderation } = AdminShell;
         const { esc } = ui;
 
         let currentUserId = null;
         let currentUser = null;
+        let currentHistory = [];
         let actionInFlight = false;
         let detailSeq = 0;
 
         const UUID_RE = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32,})$/i;
 
-        const REASON_LABELS = {
-            HARASSMENT: 'Harassment',
-            HATE_SPEECH: 'Hate speech',
-            SEXUAL_CONTENT: 'Sexual content',
-            MINOR_SAFETY: 'Minor safety',
-            SPAM: 'Spam',
-            IMPERSONATION: 'Impersonation',
-            SELF_HARM: 'Self-harm',
-            VIOLENCE: 'Violence',
-            ILLEGAL_CONTENT: 'Illegal content',
-            PRIVACY_VIOLATION: 'Privacy violation',
-            OTHER: 'Other',
-        };
+        const REASON_LABELS = moderation.REASON_CODE_LABELS;
 
         const REASON_CODES = Object.entries(REASON_LABELS);
 
@@ -112,21 +101,37 @@
             warned: { label: 'Warned', tone: 'warn' },
             suspended: { label: 'Suspended', tone: 'orange' },
             banned: { label: 'Banned', tone: 'bad' },
+            restored: { label: 'Restored', tone: 'good' },
             reversed: { label: 'Reversed', tone: 'good' },
             content_removed: { label: 'Content removed', tone: 'purple' },
+            avatar_removed: { label: 'Avatar removed', tone: 'purple' },
+            force_sign_out: { label: 'Signed out', tone: '' },
+            roam_comped: { label: 'Roam comped', tone: 'info' },
+            roam_revoked: { label: 'Roam revoked', tone: '' },
             account_deleted: { label: 'Account deleted', tone: 'bad' },
         };
 
+        // moderation/expire-suspensions only lifts suspensions that carry an
+        // end time, so a suspension defaults to 7 days, never to open-ended.
+        const SUSPEND_LENGTHS = [
+            ['24', '1 day'],
+            ['72', '3 days'],
+            ['168', '7 days'],
+            ['720', '30 days'],
+            ['none', 'No end date'],
+        ];
+
         // Moderation actions. Titles are questions, buttons keep the verb.
-        // timed: the backend sets an end date from duration_hours (warn and suspend only).
+        // timed: the backend sets the suspension's end from duration_hours.
+        // A warning takes none: it counts as a strike for 90 days regardless.
         const MODERATION = {
             warned: {
                 title: (who) => `Warn ${who}?`,
-                body: 'They get a warning notification.',
+                body: 'They get a warning notification, and it counts as a strike.',
                 confirmLabel: 'Warn',
                 verb: 'warn',
                 destructive: false,
-                timed: true,
+                timed: false,
             },
             suspended: {
                 title: (who) => `Suspend ${who}?`,
@@ -334,6 +339,7 @@
             detailSeq++;
             currentUserId = null;
             currentUser = null;
+            currentHistory = [];
             userEl.innerHTML = '';
         }
 
@@ -489,7 +495,8 @@
             }
 
             try {
-                const data = await AdminShell.api('realtime', '/admin/users/history', { user_id: userId });
+                // The strike count needs the whole 90-day window, so ask for the most rows.
+                const data = await AdminShell.api('realtime', '/admin/users/history', { user_id: userId, limit: 100 });
                 const id = data.user_id || userId;
 
                 let roam = null;
@@ -506,6 +513,7 @@
                 if (seq !== detailSeq) return false;
                 currentUserId = id;
                 currentUser = data.user || {};
+                currentHistory = historyOf(data);
                 renderUser(data, roam, roamError);
                 syncUrl(id);
                 return true;
@@ -554,24 +562,71 @@
             return rows.filter(Boolean).map(([label, html]) => `<dt>${esc(label)}</dt><dd>${html}</dd>`).join('');
         }
 
-        function historyItem(action) {
+        function historyOf(data) {
+            if (Array.isArray(data.history)) return data.history;
+            return Array.isArray(data.actions) ? data.actions : [];
+        }
+
+        // "By Moderator", or "System: …" for the jobs that act on their own
+        // (strikes, suspension expiry). Never a moderator's name for those.
+        function actorLabel(action) {
+            const system = moderation.systemActorLabel(action.actor_id);
+            return system || `By ${roleLabel(action.actor_role)}`;
+        }
+
+        // A reversal names the action it undid (appeals/decide sets
+        // reverses_action_id), and links to it when it's on the page.
+        function reversalLine(action, history) {
+            if (action.action_type !== 'reversed' || !action.reverses_action_id) return '';
+            const target = history.find(a => a.action_id === action.reverses_action_id);
+            if (!target) {
+                return `<div class="meta-line">Reverses action <span class="mono">${esc(action.reverses_action_id)}</span></div>`;
+            }
+            const kind = lookup(HISTORY_TYPES, target.action_type) || { label: sentence(target.action_type) };
+            const what = target.action_type === 'warned' ? 'the warning' : `the ${String(kind.label).toLowerCase()} action`;
+            return `<div class="meta-line">Reverses <a href="#action-${esc(target.action_id)}">${esc(what)} from ${esc(ui.time(target.created_at))}</a>${target.action_type === 'warned' ? ', so it no longer counts as a strike' : ''}</div>`;
+        }
+
+        function historyItem(action, history) {
             const kind = lookup(HISTORY_TYPES, action.action_type)
                 || { label: sentence(action.action_type) || 'Action', tone: '' };
             const reason = lookup(REASON_LABELS, action.reason_code) || action.reason_code || '';
+            const system = !!moderation.systemActorLabel(action.actor_id);
             return `
-                <article class="item">
+                <article class="item"${action.action_id ? ` id="action-${esc(action.action_id)}"` : ''}>
                     <div class="item-head">
                         <div class="item-title">
                             <span class="badge ${kind.tone}">${esc(kind.label)}</span>
+                            ${system ? '<span class="badge">System</span>' : ''}
                             ${reason ? `<span>${esc(reason)}</span>` : ''}
                         </div>
                         <span class="item-time">${ui.timeTag(action.created_at)}</span>
                     </div>
                     ${action.reason_text ? `<div class="quote">${esc(action.reason_text)}</div>` : ''}
+                    ${reversalLine(action, history)}
                     <div class="meta-line">
-                        By ${esc(roleLabel(action.actor_role))}${action.expires_at ? ` · Expires ${ui.timeTag(action.expires_at)}` : ''}
+                        ${esc(actorLabel(action))}${action.expires_at ? ` · ${action.action_type === 'suspended' ? 'Ends' : 'Expires'} ${ui.timeTag(action.expires_at)}` : ''}
                     </div>
                 </article>`;
+        }
+
+        // ---- Strikes and suspension ----
+
+        function strikesHtml(history) {
+            const { STRIKE_LIMIT, STRIKE_WINDOW_DAYS } = moderation;
+            const n = moderation.countActiveStrikes(history);
+            const tone = n >= STRIKE_LIMIT - 1 ? 'orange' : n ? 'warn' : '';
+            return `<span class="badge ${tone}">${esc(`${n} of ${STRIKE_LIMIT}`)}</span> <span class="muted">in the last ${STRIKE_WINDOW_DAYS} days</span>`;
+        }
+
+        // No admin endpoint returns the profile's suspended_until, but the
+        // suspension that set it carries the same end as expires_at.
+        function suspensionHtml(data, history) {
+            const until = data.suspended_until || (data.user && data.user.suspended_until)
+                || (history.find(a => a.action_type === 'suspended') || {}).expires_at;
+            const end = ui.toDate(until);
+            if (!end) return 'Suspended, no end date';
+            return `Suspended until ${esc(ui.time(end))} <span class="muted">(lifts automatically)</span>`;
         }
 
         function appealItem(appeal) {
@@ -592,8 +647,7 @@
 
         function renderUser(data, roam, roamError) {
             const user = data.user || {};
-            const history = Array.isArray(data.history) ? data.history
-                : (Array.isArray(data.actions) ? data.actions : []);
+            const history = historyOf(data);
             const appeals = Array.isArray(data.appeals) ? data.appeals : [];
             const status = data.account_status || user.account_status || 'unknown';
             const statusReason = data.account_status_reason || user.account_status_reason || '';
@@ -618,6 +672,8 @@
                     </div>
 
                     <dl class="kv">${kvRows([
+                        status === 'suspended' ? ['Suspension', suspensionHtml(data, history)] : null,
+                        ['Strikes', strikesHtml(history)],
                         statusReason ? ['Status reason', esc(statusReason)] : null,
                         ['User id', `<span class="mono">${esc(id)}</span>`],
                         user.email ? ['Email', esc(user.email)] : null,
@@ -625,7 +681,7 @@
                     ])}</dl>
 
                     <div class="item-actions">
-                        <button type="button" class="btn" data-action="warned">Warn</button>
+                        <button type="button" class="btn" data-action="warned"${moderation.countActiveStrikes(history) >= moderation.STRIKE_LIMIT - 1 ? ' title="This warning suspends them for 7 days."' : ''}>Warn</button>
                         <button type="button" class="btn" data-action="export">${ui.icon('download')}Export data</button>
                         <span class="spacer"></span>
                         <button type="button" class="btn danger" data-action="force-signout">Force sign-out</button>
@@ -657,7 +713,7 @@
                         <h2>Moderation history</h2>
                         <span class="hint">${esc(ui.number(history.length))} ${history.length === 1 ? 'action' : 'actions'}</span>
                     </div>
-                    <div id="moderation-history">${history.length ? `<div class="item-list">${history.map(historyItem).join('')}</div>` : ''}</div>
+                    <div id="moderation-history">${history.length ? `<div class="item-list">${history.map(a => historyItem(a, history)).join('')}</div>` : ''}</div>
                 </section>
 
                 ${appeals.length ? `
@@ -714,27 +770,36 @@
                 { name: 'reason_code', label: 'Reason', type: 'select', options: REASON_CODES, required: true, placeholder: 'Choose a reason…' },
             ];
             if (spec.timed) {
-                fields.push({ name: 'duration', label: 'Duration in hours', type: 'text', placeholder: 'Optional', hint: 'Leave empty for no end date.' });
+                fields.push({
+                    name: 'hours', label: 'Length', type: 'select', options: SUSPEND_LENGTHS, required: true, value: '168',
+                    hint: 'Only a suspension with an end date lifts on its own.',
+                });
             }
-            fields.push({ name: 'reason_text', label: 'Explanation', type: 'textarea', required: true, placeholder: 'Explain the reason for this action' });
+            fields.push({
+                name: 'reason_text', label: 'Note to the user', type: 'textarea', required: true,
+                placeholder: 'Explain the reason for this action',
+                hint: "They read this as the reason. Never include a reporter's name or words.",
+            });
+
+            let body = esc(spec.body);
+            if (action === 'warned') {
+                const { STRIKE_LIMIT, STRIKE_WINDOW_DAYS, AUTO_SUSPEND_HOURS } = moderation;
+                const strikes = moderation.countActiveStrikes(currentHistory);
+                body += strikes >= STRIKE_LIMIT - 1
+                    ? ` <strong>This warning suspends them for ${AUTO_SUSPEND_HOURS / 24} days: it's their third strike in ${STRIKE_WINDOW_DAYS} days.</strong>`
+                    : esc(` They have ${strikes} of ${STRIKE_LIMIT} strikes in the last ${STRIKE_WINDOW_DAYS} days.`);
+            }
 
             const values = await ui.confirm({
                 title: spec.title(who),
-                body: esc(spec.body),
+                body,
                 confirmLabel: spec.confirmLabel,
                 destructive: spec.destructive,
                 fields,
             });
             if (!values) return;
 
-            let durationHours = null;
-            if (values.duration) {
-                durationHours = parseInt(values.duration, 10);
-                if (!(durationHours > 0)) {
-                    ui.notice(`Couldn't ${spec.verb} ${who}: duration must be a whole number of hours.`, { tone: 'bad' });
-                    return;
-                }
-            }
+            const durationHours = spec.timed && values.hours && values.hours !== 'none' ? Number(values.hours) : null;
 
             await perform(button, `Couldn't ${spec.verb} ${who}`, () => AdminShell.api('realtime', '/admin/moderation/action', {
                 target_type: 'user',

@@ -25,64 +25,207 @@
 
     <main class="prose-page">
         <h1>Privacy Policy</h1>
-        <div class="updated">Version 2026-09-12 · Last updated: September 28, 2026 · <a href="versions/">Previous versions</a></div>
+        <div class="updated">Version 2026-11-27 · Last updated: November 27, 2026 · <a href="versions/">Previous versions</a></div>
 
         <p class="lede">DSCO is a location-based social app for adults 18 and over. This policy describes what we collect, why, and the control you have over it. The short version: location sharing is the core of the product, you decide who can see you, and we don't sell your data.</p>
 
         <h2>What we collect</h2>
         <ul>
             <li><strong>Account information</strong> — email address or phone number, username, display name, avatar, and profile details you choose to add (bio, linked Instagram or Spotify).</li>
-            <li><strong>Location</strong> — your device location while you use the app, and optionally in the background if you enable background sharing. Location powers the map, nearby discovery, and location-based notifications. Location is precise, meaning it identifies where you are to within a few metres.</li>
-            <li><strong>Contacts</strong> — only if you opt in to contact matching, and only as one-way hashes of phone numbers computed on your device. See "Contacts" below for exactly what happens to them.</li>
-            <li><strong>Content</strong> — photos, videos, stories, messages, pins, and notes you create.</li>
-            <li><strong>Device and diagnostics</strong> — push notification tokens, device identifiers, and crash/performance data so we can fix problems.</li>
-            <li><strong>Usage analytics</strong> — which screens and features you use and in-app events (for example, that you sent a message or created a pin), tied to a pseudonymous app-install identifier, so we can understand how the app is used and improve it. This is interaction data, not the content of your messages, photos, or notes.</li>
-            <li><strong>Waitlist sign-ups</strong> — only if you join the launch waitlist on our website: your email address, your city if you choose to give it, the kind of device you signed up from, and the link that sent you. See "Launch waitlist" below.</li>
+            <li><strong>Location</strong> — your device location while you use the app, and optionally in the background if you allow it. Location powers the map, nearby discovery, and location-based notifications. Location is precise, meaning it identifies where you are to within a few metres. See <a href="#location">Your location</a> for who sees it and how long we keep it.</li>
+            <li><strong>Contacts</strong> — only if you opt in to contact matching, and only as one-way hashes of phone numbers computed on your device. See <a href="#contacts">Contacts</a> for exactly what happens to them.</li>
+            <li><strong>Content</strong> — photos, videos, stories, messages, pins, boundaries and notes you create, and the reports you file.</li>
+            <li><strong>People you interact with</strong> — your friends, the people you block, the groups and boundaries you're in, the person whose invite you joined with, and a record of the people you've come in touch with on DSCO, which we use for friend suggestions and your connection count.</li>
+            <li><strong>Photo verification</strong> — only if you choose to verify. See <a href="#photo-verification">Photo verification and biometric information</a>.</li>
+            <li><strong>Device and diagnostics</strong> — push notification tokens, device identifiers, crash reports (which carry your user ID) and app diagnostic logs, so we can fix problems.</li>
+            <li><strong>Usage analytics</strong> — which screens and features you use and in-app events (for example, that you finished sign-up or sent a message), so we can understand how the app is used and improve it. This is interaction data, not the content of your messages, photos, or notes. See <a href="#sharing">Who we share data with</a>.</li>
+            <li><strong>Waitlist sign-ups</strong> — only if you join the launch waitlist on our website: your email address, your city if you choose to give it, the kind of device you signed up from, and the link that sent you. See <a href="#waitlist">Launch waitlist</a>.</li>
         </ul>
 
         <h2>Age</h2>
         <p>DSCO is for adults only. You must be at least 18 to create an account or use the app.</p>
         <p>We ask for your date of birth at signup and block the account if it puts you under 18. We check this on our servers, not just in the app. We do not keep your date of birth — we record only that the check ran and passed, and when.</p>
         <p>We want to be precise about what that is and isn't: it is a self-declared date of birth, not identity verification. We do not check it against a government ID or any outside source, and we do not describe it as verification.</p>
-        <p>We do not knowingly collect personal information from anyone under 18. If we learn an account belongs to someone under 18, we will remove it and delete the associated data promptly. If you believe a minor is using DSCO, email <a href="mailto:jacob@dsco.dev">jacob@dsco.dev</a>.</p>
+        <p>We do not knowingly collect personal information from anyone under 18. If we learn an account belongs to someone under 18, we will remove it and delete the associated data promptly, except what we must keep as a safety record (see <a href="#reports">Reports and safety records</a>). If you believe a minor is using DSCO, report their profile in the app or email <a href="mailto:jacob@dsco.dev">jacob@dsco.dev</a>.</p>
 
-        <h2>How your location is shared</h2>
-        <p>Your visibility is controlled by your discoverability setting (everyone, friends only, or hidden). On "friends only" you're visible to your friends and to people you share a group or boundary with. When hidden, you don't appear on anyone's map. Blocking someone makes you invisible to each other throughout the app, in both directions, until you unblock them.</p>
-        <p>Your location is shared with other DSCO users according to that setting. It is not shared with advertisers, data brokers, or anyone else for their own purposes.</p>
+        <h2 id="location">Your location</h2>
+
+        <h3>Who sees your location</h3>
+        <p>When DSCO can use your location, it puts your live position on the map. With your visibility set to Everyone, which is the default, people within about 1 mile (1.6 km) of you can see exactly where you are, and your friends can see you at any distance. People who share a boundary with you count as friends. Friends only and Nobody narrow this, a boundary can set its own rule while you're inside it, and a separate setting chooses who sees your last position while you're offline. If you turn off DSCO's location access in iOS Settings, you're removed from the map.</p>
+        <p>Blocking someone makes you invisible to each other throughout the app, in both directions, until you unblock them.</p>
+        <p>Your location is shared with other DSCO users according to those settings, and with the service providers listed below to run the app. It is not shared with advertisers, data brokers, or anyone else for their own purposes.</p>
+
+        <h3>After you close the app</h3>
+        <p>If you allow background location (Always, in iOS Settings), DSCO keeps updating your position for up to 24 hours after you last opened the app. A friend who opens your card can ask your phone for a fresh, precise position for up to 5 minutes, and our servers may occasionally ask your phone for one update when your position is out of date. You can turn background updates off in DSCO's Settings, or set location access to While Using in iOS Settings.</p>
+
+        <h3>How long we keep it</h3>
+        <p>Others stop seeing your last position 24 hours after your last update. We keep your most recent position on our servers until you turn off location access, sign out, or delete your account, so the map works when you come back. We keep only that latest position, not a history of where you've been. When you look at the map, we also keep the position you're looking from for about 5 minutes, to work out who is near you.</p>
+
+        <h2 id="contacts">Contacts</h2>
+        <p>Contact matching is optional. If you decline the contacts permission, nothing from your address book leaves your phone.</p>
+        <p>If you opt in, the app converts each phone number in your address book into a one-way hash on your device and uploads only those hashes, so we can tell you which of your contacts are on DSCO. We never receive or store the numbers themselves, and we do not upload names, email addresses, photos, or any other field from your contact records. Before storing anything, our servers hash each value again with a secret key, so a stored value cannot be turned back into a phone number without that key. You only see a match when you both have each other's number.</p>
+        <p>Your own phone number is handled the same way. When you turn on contact matching, the app sends us a hash of your number, never the number, and we store only the keyed form of that hash. It exists so that people who already have your number in their address book can find you, and for nothing else.</p>
+        <p>We keep the hashes from your address book for up to 90 days from your last upload so that if someone in your contacts joins DSCO later, we can let you know that they joined. That means a hash derived from the number of someone who is not a DSCO user may sit in our system as a result of you sharing your address book. We do not text, email, or otherwise contact those people, and we do not use these values for anything except matching. You can turn off contact matching in Settings, which deletes the hashes we hold from your address book and the hash of your own number.</p>
+
+        <h2 id="moderation">Automated checks and moderation</h2>
+        <p>We check some content automatically to keep DSCO safe:</p>
+        <ul>
+            <li><strong>Names and other text strangers see</strong> — display names, usernames, bios, pin names and descriptions, boundary names, map notes and public channel names are refused if they contain a slur.</li>
+            <li><strong>Photos</strong> — profile photos and photos posted on the map are checked by Amazon Rekognition for nudity, graphic violence, self-harm and hate symbols before others see them.</li>
+            <li><strong>Public and nearby chats</strong> — messages in public channels and in chats with people nearby are checked after they are sent. Slurs, flagged images and posts from suspended accounts are removed.</li>
+            <li><strong>Private chats and stories</strong> — chats with friends and in groups, and stories, are not checked automatically. They rely on reports.</li>
+        </ul>
+        <p>These checks act on content. Warnings, suspensions and bans are decided by a person, except the automatic 7-day suspension that follows a third warning, described in our <a href="terms.html#strikes">Terms</a>.</p>
+
+        <h2 id="reports">Reports and safety records</h2>
+        <p>When you report something, we keep your reason and any details you add, plus a copy of what you reported as it was at the time. For a message, that's the 5 messages before and after it, and we may keep a copy of a reported photo or video. The person you report is not told who reported them. Copyright notices are the exception: we may pass a notice, including who sent it, to the person whose content it concerns.</p>
+        <p>We keep reports, moderation decisions and appeals, with their evidence, after either account is deleted, for safety and legal reasons. Reports of child sexual exploitation are preserved for at least one year and reported to the National Center for Missing &amp; Exploited Children (NCMEC), as US law requires.</p>
+        <p>Our <a href="policies/community.html">Community guidelines</a> explain what we act on. To ask us to remove an intimate image of you, with or without a DSCO account, see <a href="policies/removal.html">Report an intimate image</a>.</p>
+
+        <h2 id="photo-verification">Photo verification and biometric information</h2>
+        <p>Photo verification is optional. If you choose it, a blue check appears after your name so people on DSCO know your profile photo is really you. If you skip it, the only difference is that you don't get the check.</p>
+
+        <h3>What happens when you verify</h3>
+        <p>Nothing starts until you tick the consent box on the Get verified screen. Then:</p>
+        <ol>
+            <li><strong>Liveness check.</strong> Your phone's front camera records a video selfie a few seconds long while you move your face into an oval and the screen flashes colours. The video streams directly from your phone to Amazon Rekognition Face Liveness, a service of Amazon Web Services (AWS). It never passes through DSCO's servers. AWS uses it to check that a real, live person is in front of the camera.</li>
+            <li><strong>Face match.</strong> Our server then asks AWS for the result: a liveness score and one still image taken from the video. Using Amazon Rekognition, our server compares the face in that still image with the face in your current profile photo, then discards the still image. The still image is only ever held in memory while this runs.</li>
+        </ol>
+        <p>If both checks pass, you get the check after your name.</p>
+
+        <h3>What we collect</h3>
+        <ul>
+            <li>The video selfie. It goes straight to AWS. DSCO never receives it.</li>
+            <li>One still image from the video, which our server receives from AWS for the face match.</li>
+            <li>Face geometry. To compare faces, Amazon Rekognition measures the shape and features of your face in the video, in the still image and in your profile photo. Several laws treat face geometry as biometric information, and so do we.</li>
+            <li>The results: a liveness score and a face-match score.</li>
+        </ul>
+        <p>We don't ask AWS for any other images from the video. We don't save the video, the still image or your face geometry anywhere, and we don't add your face to any database or collection used to search for or recognise faces.</p>
+        <p>Your profile photo itself is covered by the rest of this policy, as part of your public profile.</p>
+
+        <h3>How we use it</h3>
+        <p>We use it for one thing: deciding whether to give you the verified badge. We don't use it to identify you or anyone else, to recognise you in other photos, for advertising, to train or improve AI models, or for any other purpose.</p>
+
+        <h3>Who processes it</h3>
+        <p>AWS runs the check for us as our service provider. It processes your video and face data only to provide the check to DSCO, in AWS data centres in the United States, and the data is encrypted in transit. We have opted out of AWS storing or using this content to improve its own services.</p>
+        <p>We never sell, lease, trade or otherwise profit from your biometric information. We don't disclose it to anyone except AWS as described here, or if the law requires it (for example, a valid warrant or subpoena). Because we keep none of it after the check, we have none to hand over later.</p>
+
+        <h3>What we keep, and for how long</h3>
+        <ul>
+            <li>The video: DSCO never receives it.</li>
+            <li>The still image: discarded right after the comparison, within seconds.</li>
+            <li>Your face geometry: DSCO never stores it. It exists only while Amazon Rekognition runs the check.</li>
+            <li>At AWS: a Face Liveness session expires three minutes after it's created, after which its results, including the still image, are no longer available to us. AWS hasn't published how long it keeps session data after that, and we'll add it here once AWS confirms it.</li>
+            <li>If you pass, we keep the web address (URL) of the profile photo that passed, and the date and time you were verified. This isn't biometric information. We keep it until you verify again (the new result replaces it), ask us to delete it, or delete your account.</li>
+            <li>A record that you agreed to the consent text: which version of the text you agreed to, and when. We keep it as proof of your consent until you delete your account.</li>
+            <li>We also keep records that contain no images or face data: how many times you've tried today, so we can limit retries, the reference number of your latest check, and server logs noting that a check ran, whether it passed and its scores. Logs are deleted after 90 days.</li>
+        </ul>
+        <p>The badge shows only while your current profile photo is the one that passed. If your profile photo changes for any reason, including when a photo imported from Instagram refreshes, the badge goes away. We can't re-check a new photo against your old check because we don't keep your face data, so you'd verify again to get the badge back.</p>
+
+        <h3>Retention schedule and destruction guidelines</h3>
+        <p>This is our public retention schedule and our guidelines for permanently destroying biometric identifiers and biometric information:</p>
+        <ol>
+            <li>We destroy them as soon as the purpose we collected them for is met, which is right after your verification check finishes, whether it passes or fails.</li>
+            <li>In every case we destroy them before the earliest deadline the law sets, including 3 years after your last interaction with DSCO (Illinois), 24 months after your last interaction (Colorado) and 1 year after the purpose expires (Texas). Because step 1 happens within seconds, it always comes first.</li>
+            <li>The still image is dropped from our server's memory and is never written to disk or storage. DSCO stores no other biometric information, so there is nothing else to destroy.</li>
+            <li>We review this schedule at least once a year, and whenever we change how verification works.</li>
+        </ol>
+
+        <h3>Your choices</h3>
+        <ul>
+            <li>You can withdraw your consent at any time. We keep no biometric information after a check, so withdrawing means we won't run another check unless you start one, and we'll delete your verification record and remove your badge.</li>
+            <li>To remove your verification, open Edit profile, tap your photo, then tap Remove verification. Or email us at <a href="mailto:jacob@dsco.dev">jacob@dsco.dev</a> and we'll do it within 30 days. Either way the badge comes off your name for everyone at once and we delete your verification record (the photo address and time). Changing your profile photo also removes the badge, and deleting your DSCO account deletes everything described here.</li>
+            <li>You can ask us at the same address what verification data we hold about you. After a check, it's only the record described above.</li>
+        </ul>
+
+        <h3>Extra information for some places</h3>
+        <p><strong>Illinois.</strong> This section is our written policy, available to the public, under the Illinois Biometric Information Privacy Act (740 ILCS 14/15(a)). Ticking the consent box is your written release, given by electronic signature.</p>
+        <p><strong>California.</strong> Under the California Consumer Privacy Act, face geometry used to verify you is sensitive personal information. We use it only to provide the verification you ask for, and never to infer characteristics about you.</p>
+        <p><strong>EU and UK.</strong> Our legal basis for processing your biometric data is your explicit consent (Article 9(2)(a) of the GDPR and the UK GDPR). You can withdraw it at any time as described above. Withdrawing doesn't affect checks already done. AWS processes the data in the United States. You can complain to your local data protection authority (in the UK, the Information Commissioner's Office).</p>
+
+        <h2 id="sharing">Who we share data with</h2>
+        <p>We use these service providers to run the app:</p>
+        <div class="table-scroll">
+            <table>
+                <thead>
+                    <tr><th>Provider</th><th>What they get</th><th>Why</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Amazon Web Services</td>
+                        <td data-label="What they get">Everything we store; photos for automated checks; the video selfie for photo verification</td>
+                        <td data-label="Why">Hosting, sign-in (Cognito), storage, email, and moderation and Face Liveness (Rekognition)</td>
+                    </tr>
+                    <tr>
+                        <td>Google Firebase</td>
+                        <td data-label="What they get">Chat messages and chat media, push tokens, crash reports with your user ID and app diagnostic logs, and usage events</td>
+                        <td data-label="Why">Chat, push notifications, crash reporting (Crashlytics) and analytics (Google Analytics for Firebase)</td>
+                    </tr>
+                    <tr>
+                        <td>Mapbox</td>
+                        <td data-label="What they get">The map area you view, the places you search for, and coordinates: rounded to about 1 km for place names and searches, about 11 m for street addresses, and exact when you pick a nearby place for a photo's location or share an image of a pin or boundary (its centre)</td>
+                        <td data-label="Why">Maps and place search</td>
+                    </tr>
+                    <tr>
+                        <td>Open-Meteo</td>
+                        <td data-label="What they get">Your area, rounded to about 1 km</td>
+                        <td data-label="Why">Weather on the map</td>
+                    </tr>
+                    <tr>
+                        <td>Spotify, if you connect it</td>
+                        <td data-label="What they get">Access to what you're playing</td>
+                        <td data-label="Why">Showing your song to friends and on the map</td>
+                    </tr>
+                    <tr>
+                        <td>ScrapFly, if you link Instagram</td>
+                        <td data-label="What they get">Your Instagram username</td>
+                        <td data-label="Why">Reading your public bio to verify the code, and copying your profile picture</td>
+                    </tr>
+                    <tr>
+                        <td>Apple and Google, if you sign in with them</td>
+                        <td data-label="What they get">Your sign-in</td>
+                        <td data-label="Why">Sign in with Apple or Google. When you delete your account, we ask Apple to revoke DSCO's access.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <p>These providers process data on our behalf under their standard data processing terms, and are contractually required to protect it to a standard at least equivalent to this policy and to use it only to provide their service to us. They do not get to use your data for their own purposes.</p>
+        <p>Analytics events record steps like finishing onboarding, how you signed in, permission choices and the type of message sent, never its text or your location. We don't collect your device's advertising identifier, and we do not enable Google's ad-personalization features.</p>
+        <p>We do not sell personal data, we do not share it with advertisers, and we do not use it to train machine learning models.</p>
+
+        <h2>Invites and Roam</h2>
+        <p>When someone joins with your invite, we record that you invited them, and you earn a week of Roam, which lets you explore the map beyond 1 mile. DSCO doesn't sell anything in this version of the app.</p>
 
         <h2>How long we keep it</h2>
         <ul>
-            <li><strong>Location</strong> — your current location row expires 24 hours after your last update. We do not build a long-term location history.</li>
+            <li><strong>Location</strong> — only your most recent position, until you turn off location access, sign out, or delete your account. Others stop seeing it 24 hours after your last update. See <a href="#location">Your location</a>.</li>
             <li><strong>Stories</strong> — expire 24 hours after posting.</li>
             <li><strong>Map notes</strong> — expire 24 hours after posting.</li>
+            <li><strong>Public channel messages</strong> — disappear 24 hours after they're sent.</li>
+            <li><strong>Contact hashes</strong> — up to 90 days from your last upload, or until you turn contact matching off.</li>
             <li><strong>Account information, profile, and social graph</strong> — kept while your account is active, and deleted when you delete your account.</li>
             <li><strong>Messages</strong> — kept while your account is active. Messages you sent in group chats remain visible to those groups.</li>
+            <li><strong>Photo verification</strong> — see <a href="#photo-verification">What we keep, and for how long</a>.</li>
             <li><strong>Crash and diagnostic data</strong> — retained by our crash reporting provider on their standard schedule, generally up to 90 days.</li>
+            <li><strong>Server logs</strong> — up to 90 days.</li>
+            <li><strong>Backups</strong> — up to 35 days.</li>
             <li><strong>Waitlist entries</strong> — kept until you ask us to remove yours, or until we no longer need the list for the launch announcement.</li>
-            <li><strong>Safety and moderation records</strong> — if you're reported, or if we take a moderation action on your account (a warning, suspension, or ban), we keep the report and the record of that action, including after your account is deleted, so we can enforce our rules, handle appeals, and meet legal obligations.</li>
+            <li><strong>Safety and moderation records</strong> — reports, the evidence captured with them, moderation actions (warnings, suspensions, bans) and appeals are kept after your account is deleted, so we can enforce our rules, handle appeals, and meet legal obligations. Child sexual exploitation reports are kept for at least one year.</li>
         </ul>
-        <p>Backups and logs may hold copies for a short period after deletion while they age out on their normal cycle.</p>
 
-        <h2>Who we share data with</h2>
-        <p>We use service providers to run the app:</p>
+        <h2 id="delete">Deleting your account</h2>
+        <p>You can delete your account in Settings, Delete account, or by emailing <a href="mailto:jacob@dsco.dev">jacob@dsco.dev</a> from the address on your account. This erases your profile, location, friends, blocks, contact hashes, stories, pins only you were in, boundaries, game stats and your sign-in, and revokes Sign in with Apple. Your one-on-one conversations are removed for both people. Some things stay:</p>
         <ul>
-            <li><strong>Amazon Web Services</strong> — hosting, database, and media storage.</li>
-            <li><strong>Google Firebase</strong> — chat, push notifications, crash reporting, and usage analytics (Google Analytics for Firebase). We have configured Firebase Analytics not to use your data for Google's advertising, and we do not enable Google's ad-personalization features.</li>
-            <li><strong>Mapbox</strong> — map rendering and place lookup.</li>
-            <li><strong>Spotify</strong> — only if you link your Spotify account, and only to show what you're listening to.</li>
+            <li>messages and media you sent in group chats others are still in;</li>
+            <li>pins you shared with others;</li>
+            <li>report, moderation and appeal records, with their evidence;</li>
+            <li>backups, for up to 35 days;</li>
+            <li>server logs, for up to 90 days.</li>
         </ul>
-        <p>These providers process data on our behalf under their standard data processing terms, and are contractually required to protect it to a standard at least equivalent to this policy and to use it only to provide their service to us. They do not get to use your data for their own purposes.</p>
-        <p>We do not sell personal data, we do not share it with advertisers, and we do not use it to train machine learning models.</p>
 
         <h2>Legal process and emergencies</h2>
-        <p>We may disclose information to law enforcement or other government authorities when we are required to by valid legal process — a subpoena, court order, or warrant — or where we believe in good faith that disclosure is necessary to prevent death or serious physical injury.</p>
-        <p>Outside those two situations we do not hand your data to government authorities voluntarily. If we receive a request that we think is overbroad or improper, we push back on it. We will try to notify you when we receive a request for your data unless we're legally barred from doing so or notifying you would create a risk to someone's safety.</p>
-
-        <h2>Contacts</h2>
-        <p>Contact matching is optional. If you decline the contacts permission, nothing from your address book leaves your phone.</p>
-        <p>If you opt in, the app converts each phone number in your address book into a one-way hash on your device and uploads only those hashes, so we can tell you which of your contacts are already on DSCO. We never receive or store the numbers themselves, and we do not upload names, email addresses, photos, or any other field from your contact records. Before storing anything, our servers hash each value again with a secret key, so a stored value cannot be turned back into a phone number without that key.</p>
-        <p>Your own phone number is handled the same way. When you turn on contact matching, the app sends us a hash of your number, never the number, and we store only the keyed form of that hash. It exists so that people who already have your number in their address book can find you, and for nothing else.</p>
-        <p>We keep the hashes from your address book for up to 90 days from your last upload so that if someone in your contacts joins DSCO later, we can let you know that they joined. That means a hash derived from the number of someone who is not a DSCO user may sit in our system as a result of you sharing your address book. We do not text, email, or otherwise contact those people, and we do not use these values for anything except matching. You can turn off contact matching in Settings, which deletes the hashes we hold from your address book and the hash of your own number.</p>
+        <p>We may disclose information to law enforcement or other government authorities when we are required to by valid legal process — a subpoena, court order, or warrant — or where we believe in good faith that disclosure is necessary to prevent death or serious physical injury. When we find child sexual exploitation, US law requires us to report it to NCMEC, which shares reports with law enforcement, and we do.</p>
+        <p>Outside those situations we do not hand your data to government authorities voluntarily. If we receive a request that we think is overbroad or improper, we push back on it. We will try to notify you when we receive a request for your data unless we're legally barred from doing so or notifying you would create a risk to someone's safety.</p>
 
         <h2 id="waitlist">Launch waitlist</h2>
         <p>If you join the waitlist on dsco.dev, we collect the email address you enter, your city if you choose to give it, the kind of device you signed up from (iPhone, Android, or computer, read from your browser rather than asked), and the link or site that sent you to the page. We do not record your IP address, and a waitlist entry is not connected to a DSCO account.</p>
@@ -91,14 +234,16 @@
         <h2>Security</h2>
         <p>Data is encrypted in transit, and our database and media storage are encrypted at rest by the platforms we run on. Access to production data is limited to the people who operate the service. No system is perfectly secure, and we don't claim ours is.</p>
 
-        <h2>Your controls</h2>
+        <h2>Your rights and controls</h2>
         <ul>
-            <li>Set your discoverability to everyone, friends only, or hidden.</li>
-            <li>Turn background location on or off, or switch between While Using and Always in iOS Settings. Location access is required for DSCO to work — if you revoke it, the app won't function until you grant it again. To use DSCO without appearing on anyone's map, set your discoverability to hidden.</li>
+            <li>Set your visibility to Everyone, Friends only, or Nobody, and choose who sees your last position while you're offline.</li>
+            <li>Turn background updates on or off in Settings, or switch between While Using and Always in iOS Settings. Location access is required for DSCO to work — if you revoke it, the app won't function until you grant it again. To use DSCO without appearing on anyone's map, set your visibility to Nobody, and check the rule on any boundary you've set up, since a boundary's rule applies while you're inside it.</li>
             <li>Turn contact matching off, which deletes the hashes we hold from your address book and the hash of your own number, so nobody can match you from theirs.</li>
             <li>Block anyone, in both directions, at any time.</li>
-            <li>Delete your account and its data from inside the app (Settings → Account), or by emailing us. Deletion removes your profile, content, location, and social graph. Messages you sent in group chats stay in those groups; your one-on-one conversations are removed for both people. Safety and moderation records are kept as described above.</li>
+            <li>Remove your photo verification at any time (see <a href="#photo-verification">Photo verification</a>).</li>
+            <li>Delete your account (see <a href="#delete">Deleting your account</a>).</li>
         </ul>
+        <p>To get a copy of your data, correct it, or ask a question about privacy, email <a href="mailto:jacob@dsco.dev">jacob@dsco.dev</a>. We reply within 30 days.</p>
 
         <h2>Do Not Track</h2>
         <p>We do not track you across other companies' apps or websites, so there is nothing for a Do Not Track signal to turn off. We do not respond to DNT signals because we don't do the thing they're designed to stop.</p>
@@ -118,8 +263,10 @@
         <nav>
             <a href="privacy.html">Privacy</a>
             <a href="terms.html">Terms</a>
-            <a href="contact.html">Contact</a>
+            <a href="policies/community.html">Community guidelines</a>
+            <a href="policies/removal.html">Report an image</a>
             <a href="support.html">Support</a>
+            <a href="contact.html">Contact</a>
         </nav>
         <div class="fineprint">© 2026 DSCO · jacob@dsco.dev</div>
     </footer>

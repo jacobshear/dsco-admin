@@ -192,6 +192,19 @@ const AdminShell = (() => {
         return Number.isNaN(d.getTime()) ? null : d;
     }
 
+    /**
+     * Date from a backend UTC timestamp. Reports write
+     * datetime.utcnow().isoformat(), which has no zone suffix, and
+     * new Date() would read that as local time. Strings that already carry
+     * a zone (Z or +00:00), and epoch numbers, go through toDate unchanged.
+     */
+    function utc(value) {
+        if (typeof value === 'string' && /T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(value)) {
+            return toDate(`${value}Z`);
+        }
+        return toDate(value);
+    }
+
     /** "Oct 7, 12:31 PM" (year added when it isn't this year). */
     function time(value, { seconds = false } = {}) {
         const d = toDate(value);
@@ -342,7 +355,8 @@ const AdminShell = (() => {
     /**
      * Confirm before acting. Titles are questions; the button keeps the verb.
      * fields: [{ name, label, type: 'select'|'textarea'|'text', options: [[value, label]],
-     *            required, placeholder, hint }]
+     *            required, placeholder, hint, value }]
+     * value preselects an option or prefills the text.
      * Resolves { ...fieldValues } on confirm, null on cancel.
      */
     function confirm({ title, body = '', confirmLabel = 'Confirm', destructive = false, fields = [] } = {}) {
@@ -356,15 +370,17 @@ const AdminShell = (() => {
                 const fid = `cf-${dialogSeq + 1}-${i}`;
                 const req = f.required ? ' <span class="required" aria-hidden="true">*</span>' : '';
                 let control;
+                const preset = f.value == null ? '' : String(f.value);
                 if (f.type === 'select') {
+                    const blank = preset ? '' : `<option value="">${esc(f.placeholder || 'Choose…')}</option>`;
                     control = `<select id="${fid}" name="${esc(f.name)}"${f.required ? ' required' : ''}>
-                        <option value="">${esc(f.placeholder || 'Choose…')}</option>
-                        ${(f.options || []).map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}
+                        ${blank}
+                        ${(f.options || []).map(([v, l]) => `<option value="${esc(v)}"${String(v) === preset ? ' selected' : ''}>${esc(l)}</option>`).join('')}
                     </select>`;
                 } else if (f.type === 'textarea') {
-                    control = `<textarea id="${fid}" name="${esc(f.name)}" placeholder="${esc(f.placeholder || '')}"${f.required ? ' required' : ''}></textarea>`;
+                    control = `<textarea id="${fid}" name="${esc(f.name)}" placeholder="${esc(f.placeholder || '')}"${f.required ? ' required' : ''}>${esc(preset)}</textarea>`;
                 } else {
-                    control = `<input type="text" id="${fid}" name="${esc(f.name)}" placeholder="${esc(f.placeholder || '')}"${f.required ? ' required' : ''}>`;
+                    control = `<input type="text" id="${fid}" name="${esc(f.name)}" value="${esc(preset)}" placeholder="${esc(f.placeholder || '')}"${f.required ? ' required' : ''}>`;
                 }
                 return `<div class="field" style="margin-top:12px">
                     <label for="${fid}">${esc(f.label)}${req}</label>${control}
@@ -1335,6 +1351,108 @@ const AdminShell = (() => {
         return data;
     }
 
+    // ================================================================
+    // Moderation rules the backend applies, mirrored for display
+    // ================================================================
+
+    /** In-app report reasons (wire value -> label), as in reports/notify. */
+    const REPORT_REASON_LABELS = {
+        harassment: 'Harassment or unwanted contact',
+        violence: 'Threats, violence or hate',
+        sexual_content: 'Nudity or sexual activity',
+        intimate_image: 'Intimate image shared without consent',
+        child_safety: 'Child sexual exploitation',
+        offline_behavior: 'Something that happened in person',
+        impersonation: 'Fake profile or impersonation',
+        underage: 'May be under 18',
+        spam: 'Scam, fraud or spam',
+        self_harm: 'Suicide or self-harm',
+        restricted_items: 'Selling drugs, weapons or other restricted items',
+        copyright: 'Copyright or my content',
+        other: 'Something else',
+        // Older builds.
+        inappropriate: 'Inappropriate content',
+        hate_speech: 'Hate speech',
+    };
+
+    /** The 11 reason codes every moderation endpoint accepts. */
+    const REASON_CODE_LABELS = {
+        HARASSMENT: 'Harassment',
+        HATE_SPEECH: 'Hate speech',
+        SEXUAL_CONTENT: 'Sexual content',
+        MINOR_SAFETY: 'Minor safety',
+        SPAM: 'Spam',
+        IMPERSONATION: 'Impersonation',
+        SELF_HARM: 'Self-harm',
+        VIOLENCE: 'Violence',
+        ILLEGAL_CONTENT: 'Illegal content',
+        PRIVACY_VIOLATION: 'Privacy violation',
+        OTHER: 'Other',
+    };
+
+    /** reports/action's default reason code per report reason. */
+    const REPORT_REASON_CODES = {
+        harassment: 'HARASSMENT',
+        violence: 'VIOLENCE',
+        hate_speech: 'HATE_SPEECH',
+        sexual_content: 'SEXUAL_CONTENT',
+        intimate_image: 'PRIVACY_VIOLATION',
+        child_safety: 'MINOR_SAFETY',
+        offline_behavior: 'HARASSMENT',
+        impersonation: 'IMPERSONATION',
+        underage: 'MINOR_SAFETY',
+        spam: 'SPAM',
+        self_harm: 'SELF_HARM',
+        restricted_items: 'ILLEGAL_CONTENT',
+        copyright: 'ILLEGAL_CONTENT',
+        inappropriate: 'OTHER',
+        other: 'OTHER',
+    };
+
+    // backend/utils/strikes.py
+    const STRIKE_LIMIT = 3;
+    const STRIKE_WINDOW_DAYS = 90;
+    const AUTO_SUSPEND_HOURS = 168;
+
+    /**
+     * Strikes in force, by the rule in strikes.count_active_strikes: warnings
+     * from the last 90 days, minus any an approved appeal reversed, counted
+     * from after the latest suspension or ban. history is the user's
+     * ModerationActions rows (users/history), any order.
+     */
+    function countActiveStrikes(history, now = Date.now()) {
+        const since = new Date(now - STRIKE_WINDOW_DAYS * 86400 * 1000).toISOString();
+        // created_at is ISO with +00:00; normalising to Z keeps the string
+        // comparison with `since` honest.
+        const stamp = (r) => {
+            const d = utc(r && r.created_at);
+            return d ? d.toISOString() : '';
+        };
+        const rows = (Array.isArray(history) ? history : [])
+            .filter(r => r && stamp(r) >= since)
+            .sort((a, b) => stamp(a).localeCompare(stamp(b)));
+        const reversed = new Set(rows
+            .filter(r => r.action_type === 'reversed' && r.reverses_action_id)
+            .map(r => r.reverses_action_id));
+        let strikes = 0;
+        for (const r of rows) {
+            if (r.action_type === 'suspended' || r.action_type === 'banned') strikes = 0;
+            else if (r.action_type === 'warned' && !reversed.has(r.action_id)) strikes += 1;
+        }
+        return strikes;
+    }
+
+    /** Label for a system actor id, or null for a person. */
+    function systemActorLabel(actorId) {
+        const id = String(actorId || '');
+        if (!id.startsWith('system:')) return null;
+        return {
+            'system:strikes': 'System: third strike in 90 days',
+            'system:expiry': 'System: suspension ended on schedule',
+            'system:report': 'System: hidden by an urgent report',
+        }[id] || 'System';
+    }
+
     function init({ active, title, onReady }) {
         onReadyCallback = onReady || null;
         renderShell(active, title);
@@ -1365,8 +1483,18 @@ const AdminShell = (() => {
         envConfig: env,
         firebaseProjectId: env.firebaseProjectId,
         ui: {
-            esc, icon, time, relative, timeTag, number, toDate,
+            esc, icon, time, relative, timeTag, number, toDate, utc,
             loading, empty, error, notice, dialog, confirm, busy, media,
+        },
+        moderation: {
+            REPORT_REASON_LABELS,
+            REASON_CODE_LABELS,
+            REPORT_REASON_CODES,
+            STRIKE_LIMIT,
+            STRIKE_WINDOW_DAYS,
+            AUTO_SUSPEND_HOURS,
+            countActiveStrikes,
+            systemActorLabel,
         },
     };
 })();

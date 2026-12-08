@@ -171,10 +171,33 @@ img { max-width: 100%; height: auto; }
     margin: 24px 0 8px;
 }
 .prose-page p, .prose-page li { font-size: 0.98rem; color: var(--ink-70); margin-bottom: 12px; }
-.prose-page ul { padding-left: 22px; }
+.prose-page ul, .prose-page ol { padding-left: 22px; }
 .prose-page strong { color: var(--ink-90); }
 .prose-page a { color: var(--ink); text-underline-offset: 3px; }
 .prose-page .lede { font-size: 1.08rem; color: var(--ink-90); }
+/* Anchored sections (#photo-verification, the guideline rules) land below the sticky top bar. */
+.prose-page [id] { scroll-margin-top: 88px; }
+
+/* Provider table in the privacy policy: scrolls sideways on a phone instead of the page. */
+.prose-page .table-scroll { overflow-x: auto; margin: 4px 0 16px; }
+.prose-page table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 0.9rem; }
+.prose-page th, .prose-page td {
+    text-align: left;
+    vertical-align: top;
+    padding: 10px 12px 10px 0;
+    border-bottom: 1px solid var(--ink-12);
+    color: var(--ink-70);
+}
+.prose-page th { color: var(--ink-90); font-weight: 600; }
+.prose-page td:first-child { color: var(--ink-90); }
+@media (max-width: 560px) {
+    .prose-page table { min-width: 0; }
+    .prose-page thead { display: none; }
+    .prose-page tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--ink-12); }
+    .prose-page td { display: block; padding: 2px 0; border: none; }
+    .prose-page td:first-child { font-weight: 600; margin-bottom: 4px; }
+    .prose-page td[data-label]::before { content: attr(data-label) ": "; color: var(--ink-50); }
+}
 
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
